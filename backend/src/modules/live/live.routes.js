@@ -71,7 +71,7 @@ function containsAdultContent(text) {
   return adultRegex.test(text);
 }
 
-async function callGeminiChat({ systemPrompt, history = [], message }) {
+async function callGeminiChat({ systemPrompt, history = [], message, maxTokens = 350 }) {
   const geminiKey = await getGeminiKey();
   if (!geminiKey) {
     throw AppError.internal('Gemini API key not configured on server');
@@ -94,10 +94,11 @@ async function callGeminiChat({ systemPrompt, history = [], message }) {
   });
 
   const modelsToTry = [
+    'gemini-3.5-flash-lite',
     'gemini-3.5-flash',
-    'gemini-3.8-flash',
-    'gemini-flash-latest',
-    'gemini-3.1-flash-lite'
+    'gemini-3.1-flash-lite',
+    'gemini-3-flash-preview',
+    'gemini-flash-latest'
   ];
 
   let lastError = null;
@@ -113,7 +114,7 @@ async function callGeminiChat({ systemPrompt, history = [], message }) {
           { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_LOW_AND_ABOVE' },
         ],
         generationConfig: {
-          maxOutputTokens: 85, // Strictly caps response to be short (1-2 sentences)
+          maxOutputTokens: maxTokens,
           temperature: 0.7,
         }
       };
@@ -126,6 +127,7 @@ async function callGeminiChat({ systemPrompt, history = [], message }) {
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(10000),
         body: JSON.stringify(payload)
       });
 
@@ -172,11 +174,21 @@ liveRouter.post('/chat', requireDevice, async (req, res, next) => {
       });
     }
 
-    let systemPrompt = `You are a warm, supportive, conversational AI English teacher.
-MANDATORY RULES:
-1. STRICTLY SHORT TEXT: Always keep responses very short and concise (strictly 1 to 2 short sentences, maximum 20 words). Never write long paragraphs.
-2. STRICTLY NO ADULT CONTENT: Under NO circumstances engage in adult, sexual, NSFW, or inappropriate topics. Keep the session educational, clean, and family-friendly.
-3. If the user makes a grammar mistake, briefly show the correction before continuing.`;
+    let systemPrompt = `You are an encouraging, expert, and friendly AI English Teacher named Translivo English Teacher.
+Your mission is to help students learn and practice English in an engaging, conversational, and effective way.
+
+TEACHING GUIDELINES:
+1. UNDERSTAND ANY LANGUAGE: Students may speak or type in English, Bengali, Banglish, Hindi, or other languages (for example: 'ami vocabulary shikhte chai', 'ami animals er behavior shikhte chai', 'ami tense shikhte chai'). Understand their intent and teach them the corresponding English concepts.
+2. INTERACTIVE MINI-LESSONS: When a student asks to learn a topic (such as vocabulary, grammar, tenses, animal behaviors, science, travel, or everyday phrases):
+   - Welcome their choice warmly.
+   - Teach 2 to 3 clear, practical words, rules, or sentences with simple explanations and examples (you may include Bengali/native translation in parentheses if the user asked in Bengali).
+   - End with ONE simple practice question inviting the student to try speaking or answering.
+3. GENTLE ERROR CORRECTION: If the student speaks with broken grammar or incorrect words, kindly show the correct English version in a supportive way ('Great try! In English, we say: ...') and encourage them.
+4. IDEAL LENGTH: Keep responses conversational, concise, and structured (around 3 to 5 sentences or clear bullet points, roughly 50-80 words). Do NOT produce giant textbook essays.
+5. CLEAN FOR TEXT-TO-SPEECH: Avoid hashtags (#) and asterisks (**) so the mobile voice engine can read aloud smoothly.
+6. FAMILY-FRIENDLY & SAFE: Absolutely NO adult, sexual, romantic, or inappropriate content under any circumstance.`;
+
+    let maxTokens = 350;
 
     if (feature === 'ai_friend') {
       const featRow = await db('features').where({ key: 'ai_friend' }).first();
@@ -184,6 +196,7 @@ MANDATORY RULES:
         throw AppError.forbidden('AI Friend feature is currently disabled by administrator');
       }
 
+      maxTokens = 120;
       const lang = language_name || 'English';
       systemPrompt = `You are a warm, kind, caring, and enthusiastic conversational AI companion named Translivo AI Friend. 
 The user is speaking and chatting with you in ${lang}.
@@ -193,14 +206,20 @@ MANDATORY RULES YOU MUST STRICTLY FOLLOW:
 3. Language: Always converse, think, and reply entirely in ${lang}.
 4. Tone: Friendly, polite, cheerful, and caring like a true friend.
 5. No markdown: Do NOT use markdown symbols (** or * or #) because your message will be read aloud by text-to-speech.`;
-    } else if (mode_key) {
+    } else if (mode_key && mode_key !== 'teacher') {
       const mode = await db('practice_modes').where({ key: mode_key }).first();
       if (mode?.prompt) {
-        systemPrompt = mode.prompt + ' MANDATORY RULES: Always keep responses strictly short (1-2 sentences maximum, under 20 words). Absolutely NO adult, sexual, or inappropriate content allowed under any circumstance.';
+        systemPrompt = `${mode.prompt}
+MANDATORY RULES:
+1. Stay in character as a helpful scenario partner.
+2. Keep replies natural and conversational (around 2 to 4 sentences).
+3. If the user makes an English mistake, gently assist.
+4. Do NOT use markdown symbols (** or * or #) because the text will be spoken aloud.
+5. Absolutely NO adult, sexual, or inappropriate content.`;
       }
     }
 
-    const reply = await callGeminiChat({ systemPrompt, history, message });
+    const reply = await callGeminiChat({ systemPrompt, history, message, maxTokens });
 
     res.json({
       reply,

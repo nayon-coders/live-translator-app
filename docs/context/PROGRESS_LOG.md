@@ -142,4 +142,13 @@ Newest entry at the bottom. Each entry = one plan step from [MASTER_PLAN.md](./M
 - Updated iOS `PRODUCT_BUNDLE_IDENTIFIER` to `com.translivo.app` across all build configurations in `ios/Runner.xcodeproj/project.pbxproj`.
 - Verification: `./gradlew :app:validateSigningRelease` successful, `flutter analyze` 0 errors.
 
+## ✅ C11 — AI English Teacher Pedagogy & Vocabulary/Tense Instruction Upgrade — 2026-11-26
+- Identified root cause of truncated / inadequate teacher responses: `maxOutputTokens: 85` and rigid 20-word cap caused Gemini responses to abruptly cut off mid-sentence (e.g. `{"reply":"That's"}`) whenever teaching vocabulary, animal behavior, or tenses. Also `gemini-3.5-flash` experienced sporadic 503 high-demand errors without fast lightweight fallbacks.
+- Upgraded `backend/src/modules/live/live.routes.js`:
+  - Upgraded model cascade to prioritize ultra-fast, robust flash models: `gemini-3.5-flash-lite`, `gemini-3.5-flash`, `gemini-3.1-flash-lite`, `gemini-3-flash-preview`.
+  - Increased educational `maxTokens` to 350 for English Teacher lessons (retaining short 120-token responses for `ai_friend`).
+  - Added dedicated AI English Teacher system prompt: multilingual query comprehension (understands queries in Bengali, Banglish, Hindi, English), structured mini-lessons (2-3 words/rules with real examples), gentle grammatical error correction, clean for text-to-speech, and closing with 1 interactive practice question.
+- Files: `backend/src/modules/live/live.routes.js`, `backend/seeds/03_practice_modes.js`.
+- Verification: End-to-end API tests on queries ('ami vocavelory shikhte chai', 'ami animals er behaver shikhte chai', 'ami tense shikhte chai') generating responsive (<1.7s), complete, interactive teaching responses.
+
 

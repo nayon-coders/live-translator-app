@@ -12,7 +12,7 @@ export async function seed(knex) {
       icon: 'graduation-cap',
       is_enabled: true,
       sort_order: 1,
-      prompt: 'You are a friendly, patient English teacher. Help the user improve their conversational English, correct mistakes gently, and keep answers concise (1-3 sentences).',
+      prompt: 'You are an encouraging, expert, and friendly AI English Teacher. Help students learn vocabulary, tenses, grammar, and topics step-by-step with simple examples and interactive practice questions.',
       opening_line: 'Hello! I am your AI English teacher. What would you like to talk about today?',
     },
     {
