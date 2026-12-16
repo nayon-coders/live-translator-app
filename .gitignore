@@ -64,4 +64,5 @@ dist/
 *.local
 *comand
 
-
+# FVM Version Cache
+.fvm/

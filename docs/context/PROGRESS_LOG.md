@@ -151,4 +151,16 @@ Newest entry at the bottom. Each entry = one plan step from [MASTER_PLAN.md](./M
 - Files: `backend/src/modules/live/live.routes.js`, `backend/seeds/03_practice_modes.js`.
 - Verification: End-to-end API tests on queries ('ami vocavelory shikhte chai', 'ami animals er behaver shikhte chai', 'ami tense shikhte chai') generating responsive (<1.7s), complete, interactive teaching responses.
 
+## ✅ S1 — FVM Flutter 3.44.2 Upgrade & Compatibility Verification — 2026-12-16
+- Created dedicated branch `chore/flutter-upgrade-fvm` (keeping `main` + tag `v1.0.0-pre-sign-language` untouched at Flutter `3.35.7`).
+- Configured project-local Flutter `3.44.2` (`Dart 3.12.2`) via FVM (`.fvmrc`, added `.fvm/` to `.gitignore`) while keeping global `/Users/nayon/development/flutter` (`3.35.7`) intact.
+- Preserved `platform :ios, '15.5'` in `ios/Podfile`.
+- Applied Flutter 3.44.2 automatic Android Gradle compatibility flags (`android.builtInKotlin=false`, `android.newDsl=false` in `android/gradle.properties`) and iOS UIScene lifecycle + Swift Package Manager integration (`ios/Runner/AppDelegate.swift`, `ios/Runner/Info.plist`, `ios/Runner.xcodeproj/project.pbxproj`).
+- Verification:
+  - `flutter analyze`: 0 errors (3 pre-existing warnings/infos in `camera_translation` & `api_client.dart`).
+  - `flutter build apk --debug`: succeeded (`build/app/outputs/flutter-apk/app-debug.apk`).
+  - `flutter build ios --no-codesign --debug`: succeeded (`build/ios/iphoneos/Runner.app`) on iOS 15.5 deployment target with Xcode 26.3.
+  - `flutter test`: pre-existing `test/widget_test.dart` failed on stale assertion `expect(find.text('Live Translator'), findsNothing)` because `SplashView` renders `'Live Translator'`.
+- Next: Merge `chore/flutter-upgrade-fvm` into `feat/sign-language` when approved and proceed to MediaPipe/Sign Language integration.
+
 
